@@ -1,7 +1,11 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import AppStoreBrowser from "../../components/AppStoreBrowser";
-import { loadAppStoreCatalog } from "../../lib/apps";
+import { APPSTORE_CACHE_CONTROL, loadAppStoreCatalog } from "../../lib/apps";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", APPSTORE_CACHE_CONTROL);
 
 const { store, apps } = await loadAppStoreCatalog();
 ---
@@ -17,14 +21,14 @@ const { store, apps } = await loadAppStoreCatalog();
         <div class="max-w-2xl">
           <div class="inline-flex items-center gap-2 rounded-full border border-ds-border bg-ds-bg px-3 py-1 text-xs text-ds-muted">
             <span class="h-1.5 w-1.5 rounded-full bg-ds-success"></span>
-            <span>Synced from</span>
+            <span>Live from</span>
             <a
-              href={store.url}
+              href={store.indexUrl}
               target="_blank"
               rel="noreferrer"
               class="font-mono text-ds-primary hover:underline"
             >
-              DiskSteward/disksteward-apps
+              disksteward.github.io/disksteward-apps
             </a>
           </div>
 

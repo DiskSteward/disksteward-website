@@ -130,10 +130,18 @@ export default function AppStoreBrowser({ apps }: Props) {
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-ds-border bg-ds-bg p-2 [&>svg]:h-full [&>svg]:w-full"
-                        dangerouslySetInnerHTML={{ __html: app.iconSvg }}
-                      />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-ds-border bg-ds-bg p-1.5">
+                        {app.iconUrl && (
+                          <img
+                            src={app.iconUrl}
+                            alt=""
+                            width={44}
+                            height={44}
+                            loading="lazy"
+                            className="h-full w-full object-contain"
+                          />
+                        )}
+                      </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h2 className="truncate text-base font-semibold text-ds-fg group-hover:text-ds-primary">

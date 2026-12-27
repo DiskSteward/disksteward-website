@@ -1,7 +1,11 @@
 ---
 import SiteLayout from "../layouts/SiteLayout.astro";
 import CopyCodeButton from "../components/CopyCodeButton";
-import { loadAppStoreCatalog } from "../lib/apps";
+import { APPSTORE_CACHE_CONTROL, loadAppStoreCatalog } from "../lib/apps";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", APPSTORE_CACHE_CONTROL);
 
 const { apps } = await loadAppStoreCatalog();
 const previewApps = apps.slice(0, 6);
@@ -462,10 +466,20 @@ const debSnippet = `sudo apt install ./disksteward_<version>-1+trixie_amd64.deb`
             >
               <div>
                 <div class="flex items-center gap-3">
-                  <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ds-border bg-ds-bg p-2 [&>svg]:h-full [&>svg]:w-full"
-                    set:html={app.iconSvg}
-                  />
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ds-border bg-ds-bg p-1.5">
+                    {
+                      app.iconUrl && (
+                        <img
+                          src={app.iconUrl}
+                          alt=""
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                          class="h-full w-full object-contain"
+                        />
+                      )
+                    }
+                  </div>
                   <div class="min-w-0">
                     <h3 class="truncate text-sm font-semibold text-ds-fg group-hover:text-ds-primary">
                       {app.name}

@@ -1,6 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import YAML from "yaml";
+
+export const APPSTORE_SITE_URL = "https://disksteward.github.io/disksteward-apps";
+export const APPSTORE_INDEX_URL = `${APPSTORE_SITE_URL}/index.json`;
+export const APPSTORE_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export interface AppBinding {
   var: string;
@@ -19,6 +24,8 @@ export interface AppEnvVar {
   default?: string | number | boolean;
   hint?: string;
   length?: number;
+  required?: boolean;
+  secret?: boolean;
 }
 
 export interface AppCatalogEntry {
@@ -41,11 +48,16 @@ export interface AppCatalogEntry {
   env: AppEnvVar[];
   ports: number[];
   capabilities: string[];
+  iconUrl: string;
+  composeUrl: string;
+  composeSha256: string;
+  repoUrl: string;
+}
+
+export interface AppDetailEntry extends AppCatalogEntry {
   services: string[];
   volumes: string[];
-  iconSvg: string;
   composePreview: string;
-  repoUrl: string;
 }
 
 export interface StoreMeta {
@@ -53,6 +65,45 @@ export interface StoreMeta {
   name: string;
   description: string;
   url: string;
+  siteUrl: string;
+  indexUrl: string;
+}
+
+interface RemoteIndexEntry {
+  id: string;
+  name: string;
+  version: string;
+  category?: string;
+  compose: string;
+  compose_sha256?: string;
+  tagline?: string;
+  description?: string;
+  featured?: boolean;
+  notes?: string;
+  icon?: string;
+  architectures?: string[];
+  main?: string;
+  port?: number;
+  scheme?: string;
+  bindings?: AppBinding[];
+  env?: AppEnvVar[];
+  requires?: {
+    ports?: number[];
+    capabilities?: string[];
+  };
+  source?: string;
+  license?: string;
+}
+
+interface RemoteIndex {
+  schema?: number;
+  store?: {
+    id?: string;
+    name?: string;
+    description?: string;
+    url?: string;
+  };
+  apps?: RemoteIndexEntry[];
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -78,82 +129,102 @@ export function formatCategory(category: string): string {
   );
 }
 
-function findLocalStoreDir(): string | null {
-  const candidates = [
-    resolve(process.cwd(), "vendor/disksteward-apps"),
-    resolve(process.cwd(), "../disksteward-apps"),
-  ];
-  for (const dir of candidates) {
-    if (existsSync(join(dir, "apps"))) {
-      return dir;
-    }
+function resolveStoreAsset(baseUrl: string, ref: string | undefined): string {
+  const trimmed = (ref ?? "").trim();
+  if (!trimmed) return "";
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed;
   }
-  return null;
+  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  return new URL(trimmed.replace(/^\/+/, ""), normalizedBase).toString();
 }
 
-function parseAppEntry(
-  id: string,
-  composeRaw: string,
-  iconSvg: string,
-  storeUrl: string
+function mapRemoteEntry(
+  raw: RemoteIndexEntry,
+  storeRepoUrl: string,
+  siteUrl: string
 ): AppCatalogEntry {
-  const doc = YAML.parse(composeRaw) as Record<string, unknown>;
-  const meta = (doc?.["x-disksteward"] ?? {}) as Record<string, unknown>;
-  const servicesObj = (doc?.services ?? {}) as Record<string, unknown>;
-  const volumesObj = (doc?.volumes ?? {}) as Record<string, unknown>;
-
-  const cleanComposeObj: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(doc ?? {})) {
-    if (key !== "x-disksteward") {
-      cleanComposeObj[key] = value;
-    }
-  }
-
-  const requires = (meta.requires ?? {}) as {
-    ports?: number[];
-    capabilities?: string[];
-  };
-  const category = String(meta.category ?? "utilities");
+  const category = String(raw.category ?? "utilities");
+  const ports = Array.isArray(raw.requires?.ports)
+    ? raw.requires.ports.map(Number)
+    : typeof raw.port === "number"
+      ? [raw.port]
+      : [];
+  const capabilities = Array.isArray(raw.requires?.capabilities)
+    ? raw.requires.capabilities.map(String)
+    : [];
 
   return {
-    id,
-    name: String(meta.name ?? id),
-    version: String(meta.version ?? "latest"),
+    id: raw.id,
+    name: String(raw.name ?? raw.id),
+    version: String(raw.version ?? "latest"),
     category,
     categoryLabel: formatCategory(category),
-    featured: Boolean(meta.featured),
-    tagline: String(meta.tagline ?? ""),
-    description: String(meta.description ?? ""),
-    notes: meta.notes ? String(meta.notes) : undefined,
-    architectures: Array.isArray(meta.architectures)
-      ? meta.architectures.map(String)
+    featured: Boolean(raw.featured),
+    tagline: String(raw.tagline ?? ""),
+    description: String(raw.description ?? ""),
+    notes: raw.notes ? String(raw.notes) : undefined,
+    architectures: Array.isArray(raw.architectures)
+      ? raw.architectures.map(String)
       : ["amd64"],
-    main: meta.main ? String(meta.main) : undefined,
-    port: typeof meta.port === "number" ? meta.port : undefined,
-    scheme: meta.scheme ? String(meta.scheme) : undefined,
-    source: meta.source ? String(meta.source) : undefined,
-    license: meta.license ? String(meta.license) : undefined,
-    bindings: Array.isArray(meta.bindings) ? (meta.bindings as AppBinding[]) : [],
-    env: Array.isArray(meta.env) ? (meta.env as AppEnvVar[]) : [],
-    ports: Array.isArray(requires.ports) ? requires.ports.map(Number) : [],
-    capabilities: Array.isArray(requires.capabilities)
-      ? requires.capabilities.map(String)
-      : [],
-    services: Object.keys(servicesObj),
-    volumes: Object.keys(volumesObj),
-    iconSvg,
-    composePreview: YAML.stringify(cleanComposeObj, { lineWidth: 100 }).trim(),
-    repoUrl: `${storeUrl.replace(/\/$/, "")}/tree/main/apps/${id}`,
+    main: raw.main ? String(raw.main) : undefined,
+    port: typeof raw.port === "number" ? raw.port : undefined,
+    scheme: raw.scheme ? String(raw.scheme) : undefined,
+    source: raw.source ? String(raw.source) : undefined,
+    license: raw.license ? String(raw.license) : undefined,
+    bindings: Array.isArray(raw.bindings) ? raw.bindings : [],
+    env: Array.isArray(raw.env) ? raw.env : [],
+    ports,
+    capabilities,
+    iconUrl: resolveStoreAsset(siteUrl, raw.icon),
+    composeUrl: resolveStoreAsset(siteUrl, raw.compose),
+    composeSha256: String(raw.compose_sha256 ?? ""),
+    repoUrl: `${storeRepoUrl.replace(/\/$/, "")}/tree/main/apps/${raw.id}`,
   };
 }
 
-let cachedCatalog: { store: StoreMeta; apps: AppCatalogEntry[] } | null = null;
+function edgeFetch(url: string): Promise<Response> {
+  // `cf` cache options are honored by Cloudflare Workers and ignored by Node fetch.
+  return fetch(url, {
+    headers: {
+      Accept: "application/json, text/plain, */*",
+      "User-Agent": "disksteward-website",
+    },
+    cf: {
+      cacheTtl: 300,
+      cacheEverything: true,
+    },
+  } as RequestInit);
+}
+
+interface CachedCatalog {
+  fetchedAt: number;
+  store: StoreMeta;
+  apps: AppCatalogEntry[];
+}
+
+interface CachedCompose {
+  fetchedAt: number;
+  composePreview: string;
+  services: string[];
+  volumes: string[];
+}
+
+let catalogCache: CachedCatalog | null = null;
+const composeCache = new Map<string, CachedCompose>();
 
 export async function loadAppStoreCatalog(): Promise<{
   store: StoreMeta;
   apps: AppCatalogEntry[];
 }> {
-  if (cachedCatalog) return cachedCatalog;
+  const now = Date.now();
+  if (catalogCache && now - catalogCache.fetchedAt < CACHE_TTL_MS) {
+    return { store: catalogCache.store, apps: catalogCache.apps };
+  }
 
   const defaultStore: StoreMeta = {
     id: "disksteward",
@@ -161,85 +232,115 @@ export async function loadAppStoreCatalog(): Promise<{
     description:
       "Curated Docker Compose apps tailored for DiskSteward cold-data home servers.",
     url: "https://github.com/DiskSteward/disksteward-apps",
+    siteUrl: APPSTORE_SITE_URL,
+    indexUrl: APPSTORE_INDEX_URL,
   };
 
-  const localDir = findLocalStoreDir();
-  if (localDir) {
-    let store = defaultStore;
-    const storeYamlPath = join(localDir, "store.yaml");
-    if (existsSync(storeYamlPath)) {
-      const parsed = YAML.parse(readFileSync(storeYamlPath, "utf-8")) as Partial<StoreMeta>;
-      store = {
-        id: parsed.id ?? defaultStore.id,
-        name: parsed.name ?? defaultStore.name,
-        description: parsed.description ?? defaultStore.description,
-        url: parsed.url ?? defaultStore.url,
-      };
+  try {
+    const res = await edgeFetch(APPSTORE_INDEX_URL);
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} fetching ${APPSTORE_INDEX_URL}`);
     }
+    const payload = (await res.json()) as RemoteIndex;
+    const store: StoreMeta = {
+      id: payload.store?.id || defaultStore.id,
+      name: payload.store?.name || defaultStore.name,
+      description: payload.store?.description || defaultStore.description,
+      url: payload.store?.url || defaultStore.url,
+      siteUrl: APPSTORE_SITE_URL,
+      indexUrl: APPSTORE_INDEX_URL,
+    };
 
-    const appsDir = join(localDir, "apps");
-    const entries = readdirSync(appsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name)
-      .sort();
+    const rawApps = Array.isArray(payload.apps) ? payload.apps : [];
+    const apps = rawApps
+      .map((entry) => mapRemoteEntry(entry, store.url, store.siteUrl))
+      .sort((a, b) => {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
 
-    const apps: AppCatalogEntry[] = [];
-    for (const id of entries) {
-      const composePath = join(appsDir, id, "docker-compose.yml");
-      if (!existsSync(composePath)) continue;
-      const composeRaw = readFileSync(composePath, "utf-8");
-      const iconPath = join(appsDir, id, "icon.svg");
-      const iconSvg = existsSync(iconPath) ? readFileSync(iconPath, "utf-8") : "";
-      apps.push(parseAppEntry(id, composeRaw, iconSvg, store.url));
+    catalogCache = { fetchedAt: now, store, apps };
+    return { store, apps };
+  } catch (err) {
+    if (catalogCache) {
+      return { store: catalogCache.store, apps: catalogCache.apps };
     }
+    console.error("Failed to fetch App Store catalog:", err);
+    return { store: defaultStore, apps: [] };
+  }
+}
 
-    apps.sort((a, b) => {
-      if (a.featured !== b.featured) return a.featured ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
-
-    cachedCatalog = { store, apps };
-    return cachedCatalog;
+export async function loadAppDetail(id: string): Promise<{
+  store: StoreMeta;
+  app: AppDetailEntry | null;
+}> {
+  const { store, apps } = await loadAppStoreCatalog();
+  const base = apps.find((entry) => entry.id === id);
+  if (!base) {
+    return { store, app: null };
   }
 
-  // Fallback: fetch directly from the public GitHub repository
-  const res = await fetch(
-    "https://api.github.com/repos/DiskSteward/disksteward-apps/contents/apps",
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "disksteward-website-build",
+  const cacheKey = `${base.id}:${base.composeSha256 || base.version}`;
+  const now = Date.now();
+  const cached = composeCache.get(cacheKey);
+  if (cached && now - cached.fetchedAt < CACHE_TTL_MS) {
+    return {
+      store,
+      app: {
+        ...base,
+        composePreview: cached.composePreview,
+        services: cached.services,
+        volumes: cached.volumes,
       },
-    }
-  );
-  if (!res.ok) {
-    cachedCatalog = { store: defaultStore, apps: [] };
-    return cachedCatalog;
+    };
   }
-  const items = (await res.json()) as Array<{ name: string; type: string }>;
-  const dirs = items.filter((i) => i.type === "dir").map((i) => i.name);
 
-  const apps = await Promise.all(
-    dirs.map(async (id) => {
-      const base = `https://raw.githubusercontent.com/DiskSteward/disksteward-apps/main/apps/${id}`;
-      const [composeRes, iconRes] = await Promise.all([
-        fetch(`${base}/docker-compose.yml`),
-        fetch(`${base}/icon.svg`),
-      ]);
-      if (!composeRes.ok) return null;
-      const composeRaw = await composeRes.text();
-      const iconSvg = iconRes.ok ? await iconRes.text() : "";
-      return parseAppEntry(id, composeRaw, iconSvg, defaultStore.url);
-    })
-  );
+  let composePreview = "";
+  let services: string[] = base.main ? [base.main] : [];
+  let volumes: string[] = [];
 
-  const validApps = apps
-    .filter((a): a is AppCatalogEntry => a !== null)
-    .sort((a, b) => {
-      if (a.featured !== b.featured) return a.featured ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+  if (base.composeUrl) {
+    try {
+      const res = await edgeFetch(base.composeUrl);
+      if (res.ok) {
+        const raw = await res.text();
+        composePreview = raw.trim();
+        const doc = YAML.parse(raw) as Record<string, unknown> | null;
+        if (doc && typeof doc === "object") {
+          const servicesObj = doc.services;
+          if (servicesObj && typeof servicesObj === "object") {
+            services = Object.keys(servicesObj as Record<string, unknown>);
+          }
+          const volumesObj = doc.volumes;
+          if (volumesObj && typeof volumesObj === "object") {
+            volumes = Object.keys(volumesObj as Record<string, unknown>);
+          }
+        }
+        composeCache.set(cacheKey, {
+          fetchedAt: now,
+          composePreview,
+          services,
+          volumes,
+        });
+      }
+    } catch (err) {
+      if (cached) {
+        composePreview = cached.composePreview;
+        services = cached.services;
+        volumes = cached.volumes;
+      } else {
+        console.error(`Failed to fetch compose for ${base.id}:`, err);
+      }
+    }
+  }
 
-  cachedCatalog = { store: defaultStore, apps: validApps };
-  return cachedCatalog;
+  return {
+    store,
+    app: {
+      ...base,
+      composePreview,
+      services,
+      volumes,
+    },
+  };
 }

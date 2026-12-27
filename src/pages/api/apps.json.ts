@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
-import { loadAppStoreCatalog } from "../../lib/apps";
+import { APPSTORE_CACHE_CONTROL, loadAppStoreCatalog } from "../../lib/apps";
 
-export const prerender = true;
+export const prerender = false;
 
 export const GET: APIRoute = async () => {
   const catalog = await loadAppStoreCatalog();
@@ -10,7 +10,7 @@ export const GET: APIRoute = async () => {
       {
         store: catalog.store,
         count: catalog.apps.length,
-        apps: catalog.apps.map(({ iconSvg: _icon, ...rest }) => rest),
+        apps: catalog.apps,
       },
       null,
       2
@@ -19,6 +19,7 @@ export const GET: APIRoute = async () => {
       status: 200,
       headers: {
         "content-type": "application/json; charset=utf-8",
+        "cache-control": APPSTORE_CACHE_CONTROL,
       },
     }
   );
