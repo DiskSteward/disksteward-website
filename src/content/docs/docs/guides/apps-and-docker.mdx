@@ -1,0 +1,61 @@
+---
+title: Docker Compose & App Store
+description: Manage Docker Compose stacks and install curated apps from native DiskSteward, CasaOS, Runtipi, or custom Git catalogs.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+DiskSteward includes a complete Docker manager (**Docker → Compose, Containers, Images, Volumes, Networks, Registries, Daemon settings**) plus a declarative **App Store** built specifically for cold-data home servers.
+
+## Browse the Official App Store
+
+Explore all bundled apps, their cold-data bindings, and clean Compose templates in the [App Store Directory](/apps/), sourced directly from [`DiskSteward/disksteward-apps`](https://github.com/DiskSteward/disksteward-apps).
+
+## How cold-data apps are structured
+
+Official DiskSteward apps follow strict separation between **system-disk state** and **cold-data payload**:
+
+1. **App-internal state** (config files, Postgres/SQLite databases, thumbnails, caches) lives in **Docker named volumes** on the system disk. These stay fast, available when data drives are shelved, and can be backed up consistently with [Backup Jobs](/docs/guides/backups/).
+2. **`kind: data` bindings** hold active payloads (uploads, downloads, synced folders) on an attached drive via a Named Dir.
+3. **`kind: library` bindings** point at read-only media, photo, music, or ZIM archive Named Dirs on detachable drives. Detaching the drive pauses scans or playback without corrupting app state or writing into `/`.
+
+## Security & offline reliability
+
+Catalogs are treated as **untrusted input**:
+
+- **Zero scripts:** DiskSteward parses YAML metadata only — it never executes install hooks or shell scripts from a store.
+- **Offline installs & updates:** Synced catalogs are cached in SQLite. Installing or updating an app works offline from the cached catalog and verifies its `compose_sha256` digest.
+- **Preserved configuration:** Updates keep your chosen Named Dir bindings, `.env` values, and published ports, never downgrade versions, and **refuse updates that silently add privileged capabilities** (`privileged`, `host_network`, `pid_host`, `ipc_host`, `devices`, `gpu`, `docker_socket`).
+
+## Supported catalog formats
+
+Under **Apps → Stores**, you can add multiple catalogs simultaneously:
+
+| Format | Notes |
+| --- | --- |
+| **DiskSteward Native** | Pre-built `index.json` CDN/Pages URL, or directly from any GitHub/Gitea repo URL, `.zip` archive, or local directory |
+| **CasaOS** | Translated automatically at sync time |
+| **Runtipi** | Translated automatically at sync time |
+
+## Authoring a custom store
+
+To create your own DiskSteward app store, fork [`DiskSteward/disksteward-apps`](https://github.com/DiskSteward/disksteward-apps) and add one directory per app:
+
+```text
+my-store/
+├── store.yaml
+└── apps/
+    └── my-app/
+        ├── docker-compose.yml   # Standard Compose + x-disksteward metadata block
+        └── icon.svg             # Square SVG or PNG icon
+```
+
+<Aside type="tip">
+  You do not need to run a build step to test a custom store. Point DiskSteward directly at your Git repository URL or a local directory and it compiles unbuilt `apps/<id>/` folders in memory during sync.
+</Aside>
+
+### Compose contract rules
+
+- Declare all metadata in the top-level `x-disksteward:` block (name, version, category, bindings, env, ports, capabilities).
+- Forbidden directives: `build:`, `env_file:`, `extends:`, `include:`, `secrets:`, `configs:`, and fixed `container_name:`.
+- Declare any privileged capability explicitly under `x-disksteward.requires.capabilities`.

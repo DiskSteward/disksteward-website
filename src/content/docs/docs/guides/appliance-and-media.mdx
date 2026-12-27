@@ -1,0 +1,76 @@
+---
+title: Appliance & Media Images
+description: Debian 13 whole-disk appliance image and living-room Kodi media variant — architecture, first boot, HDMI audio, and building from source.
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+
+DiskSteward publishes two complete **Debian 13 (trixie, `amd64`)** whole-disk images that boot on both BIOS and UEFI hardware with zero installer steps.
+
+## Disk layout & networking
+
+Both images use a clean GPT layout:
+
+- `1 MiB` BIOS boot partition
+- `512 MiB` EFI System Partition (FAT32)
+- `ext4` root filesystem that **automatically grows to fill the target disk on first boot**
+
+Networking uses a generic wired DHCP profile with no hardcoded interface name or MAC address, so you can move the OS drive between machines seamlessly. `avahi-daemon` is enabled out of the box, announcing `http://disksteward.local:7086`.
+
+On boot, `tty1` displays the local banner:
+
+```text
+DiskSteward
+
+  Host     disksteward
+  Address  192.168.10.40
+  Web      http://192.168.10.40:7086
+  mDNS     http://disksteward.local:7086
+```
+
+Serial console (`115200 8n1` on `ttyS0`) and `Ctrl+Alt+F2` login consoles are enabled for headless recovery once the owner account is created.
+
+## Living-room Media Image (Kodi)
+
+The media variant (`disksteward-media-trixie-amd64.img.zst`, ~884 MB compressed / 8 GB raw) adds the `disksteward-media` package on top of the appliance base:
+
+- **Direct Kodi autologin:** Boots straight into Kodi via LightDM as an unprivileged `kodi` account (separate from your admin Linux account, with access only to the Named Dirs you grant it).
+- **Desktop fallback:** Exiting Kodi reveals the `slick-greeter` login screen (scaled cleanly at 1920×1080 / 2× on 4K TVs) where you can sign into **XFCE** (default) or **GNOME on Wayland**. Both desktops include a **Return to Kodi** menu entry and desktop icon that switches back without rebooting.
+- **HDMI audio out of the box:** Ships a WirePlumber rule prioritizing HDMI audio profiles over analog line-out and pins the system sink to 100% on Kodi launch so Kodi's own remote volume works naturally.
+- **Preinstalled Jellyfin dependencies:** Python module dependencies required by **Jellyfin for Kodi** and **JellyCon** are preinstalled with SHA-256-verified lockfiles under `/usr/share/kodi/addons`.
+
+### Connecting Kodi to Jellyfin
+
+<Steps>
+1. Install [Jellyfin](/apps/jellyfin/) from DiskSteward's App Store and bind your media Named Dir.
+2. In Kodi, add the Jellyfin repository (`https://kodi.jellyfin.org/repository.jellyfin.kodi.zip`) and install **Jellyfin for Kodi** (or **JellyCon**).
+3. Sign in to your local Jellyfin server (`http://127.0.0.1:8096`).
+4. In the Jellyfin for Kodi add-on, open **Manage libraries → Add libraries** and let the initial sync finish so movies and TV shows populate Kodi's home sections.
+</Steps>
+
+## Building images from source
+
+On any Linux host with Docker installed:
+
+```sh
+# Standard headless appliance image
+make image
+# → dist/image/disksteward-trixie-amd64.img.zst (+ .sha256, .json manifest)
+
+# Living-room Kodi media image
+make image-media
+# → dist/image/disksteward-media-trixie-amd64.img.zst (+ .sha256, .json manifest)
+```
+
+Useful build knobs:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SIZE` | `4G` (`8G` with `MEDIA=1`) | Raw image size before first-boot auto-expand |
+| `MEDIA` | `0` | Set to `1` to include `disksteward-media` |
+| `APPLIANCE_HOSTNAME` | `disksteward` | Default hostname and `.local` mDNS name |
+| `DEBIAN_MIRROR` | `http://deb.debian.org/debian` | Debian mirror used during build |
+
+<Aside type="caution">
+  **Secure Boot must be disabled** in BIOS/UEFI firmware to boot the unsigned appliance kernel.
+</Aside>

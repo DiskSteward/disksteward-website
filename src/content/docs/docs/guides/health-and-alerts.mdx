@@ -1,0 +1,32 @@
+---
+title: Health, SMART & Daily Alerts
+description: Monitor host metrics, drive SMART status, temperatures, wear levels, and receive a daily health digest over SMTP or webhooks.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+DiskSteward monitors host resources and every attached drive continuously under **Health**, and sends a daily digest so drive degradation or failed backups never go unnoticed.
+
+## What is monitored
+
+- **Host metrics & history:** CPU load, memory pressure, root disk usage, uptime, and available Debian OS updates.
+- **Drive SMART health:** Overall SMART pass/fail status, reallocated/pending sectors, NVMe/SSD wear percentage, and power-on hours via `smartmontools`.
+- **Temperature & capacity thresholds:** Configurable warning/critical thresholds for drive temperatures and filesystem usage.
+- **Backup status:** Surfaces recent failed backup jobs alongside storage health in one report.
+
+## Daily health check & alerting
+
+Configure alerts under **Health → Settings**:
+
+- **Once-per-day local schedule:** Runs once daily at your chosen local time (default `03:00`). Catches up after a reboot or downtime without sending duplicate reports for the same day.
+- **Notify only on issues (default):** Healthy hosts stay quiet unless you enable the **optional heartbeat** ("all clear" confirmation so silence doesn't mask a broken channel).
+- **Shelved drives are normal:** Detached drives are listed for visibility in reports, but **never trigger an alert on their own** because shelving drives is expected in a cold-data workflow.
+
+### Alert channels
+
+- **SMTP email:** Standard TLS/STARTTLS SMTP credentials with a built-in **Test send** button.
+- **JSON webhook:** Generic HTTP POST webhook suitable for Home Assistant, Gotify, ntfy, or bridges (Feishu, DingTalk, WeCom, Bark, Slack/Discord webhooks).
+
+<Aside type="note">
+  Alert payloads include timestamps, hostname, per-issue severity, drive label/serial, SMART state, disk usage, and last error. Credentials and SMB audit logs are never included in alerts or logs.
+</Aside>

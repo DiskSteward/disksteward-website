@@ -1,0 +1,55 @@
+---
+title: Backups & Restore
+description: System configuration archives and scheduled restic backup jobs for folders, Docker volumes, and live databases.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Because DiskSteward does not use RAID, **backups are a first-class part of the core loop**. DiskSteward ships two complementary backup mechanisms under **Backup**:
+
+| Mechanism | Storage | Restore |
+| --- | --- | --- |
+| **DiskSteward Snapshot** (`Backup → DiskSteward`) | Tar archive containing an online SQLite database copy and managed Compose files | In-place restore (no daemon restart) or from the appliance first-run screen |
+| **Backup Jobs** (`Folders` / `Databases`) | Encrypted, deduplicated [restic](https://restic.net) repositories | File-level restore, in-engine database restore, or dump extraction |
+
+## Per-job destinations (cold-drive friendly)
+
+Every backup job chooses its own destination **Named Dir**. One job can write daily to an always-attached drive while another writes to a cold backup drive when you plug it in.
+
+Each destination organizes restic repositories under `disksteward-backups/`:
+
+```text
+<named dir>/disksteward-backups/
+├── folders/      folder jobs (including Docker volume sources)
+├── docker/       legacy Docker volume jobs
+└── databases/    database dump jobs
+```
+
+- Restic deduplicates and compresses across every job sharing the same destination repository.
+- Changing a job's destination only affects future runs — DiskSteward remembers every previous destination so historical snapshots remain browsable and restorable on the drive where they live.
+- If a destination drive is detached when a schedule fires, only that job records a failure; other jobs keep running cleanly.
+
+<Aside type="caution">
+  Restic repository passwords are generated automatically on first use and stored in DiskSteward's SQLite database (`backup_repos`). **Keep a copy of your DiskSteward snapshot archive or export the repository password** before taking a backup drive off-site.
+</Aside>
+
+## Folder & Docker volume jobs
+
+Folder jobs back up one or more host paths or Docker volumes (resolved via `docker volume inspect` to their host mountpoint):
+
+- **Container quiescing:** Enable **Stop affected containers while the backup runs** to automatically stop any running container whose bind mount or volume overlaps a source path, run the snapshot, and restart only the containers DiskSteward stopped.
+- **Safety exclusions:** Every Named Dir's `disksteward-backups` folder is automatically excluded to prevent recursion, and `/proc`, `/sys`, `/dev`, and `/run` are rejected.
+- **Before / after hooks:** Run custom shell commands before and after a backup (the after hook always runs even on failure) with `DISKSTEWARD_BACKUP_JOB`, `_NAME`, `_KIND`, and `_REPO` in the environment.
+
+## Engine-native database jobs
+
+Database jobs dump live databases using each engine's own client (either on the host or inside the database's Docker container via `docker exec`), then snapshot the dump into restic:
+
+| Engine | Dump command | Restore behavior |
+| --- | --- | --- |
+| **PostgreSQL** | `pg_dump -Fc` per selected DB, or `pg_dumpall --no-role-passwords` | `pg_restore --create --clean --if-exists` (or `psql` for full cluster) |
+| **MySQL / MariaDB** | `mysqldump --single-transaction --routines --triggers --events` | Streams directly into `mysql` |
+| **MongoDB** | `mongodump --archive --gzip` | `mongorestore --archive --gzip --drop` |
+| **SQLite** | `sqlite3 <db> ".backup <file>"` | Atomic file replacement while app is stopped |
+
+Use **Load databases** in the job form to discover non-system databases, or leave all unchecked to dump the entire server. From the Snapshots dialog, restore directly back into the engine or click **Extract dump** to inspect/import manually.

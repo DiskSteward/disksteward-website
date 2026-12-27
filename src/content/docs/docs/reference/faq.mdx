@@ -1,0 +1,54 @@
+---
+title: FAQ & Upgrading
+description: Frequently asked questions about filesystems, upgrading, Docker deployment, architectures, hostname, and time zone changes.
+---
+
+## General & Storage
+
+### Is DiskSteward a RAID or ZFS NAS?
+
+No. DiskSteward is intentionally designed for **cold data** on independent drives. Redundancy is achieved with [restic backup jobs](/docs/guides/backups/) plus a second copy on another machine or offline drive (such as [Syncthing](/apps/syncthing/)), rather than parity arrays on a single host.
+
+### Can I adopt a drive that already contains files?
+
+Yes. Under **Storage → Drives**, choose **Add as-is** instead of **Initialize**. DiskSteward mounts the drive at your chosen `/mnt/...` path, indexes its files, and never formats it during adoption. Formatting a data-bearing drive is always a separate, explicitly confirmed action.
+
+### Which filesystems can DiskSteward create?
+
+`ext4`, `XFS`, `exFAT`, and `VFAT`. Existing drives with supported Linux filesystems can be added as-is without reformatting.
+
+### Does file search still work after a drive is unplugged?
+
+Yes. Folder trees and file paths live in DiskSteward's SQLite index. Searching globally shows matches across both mounted and shelved drives and tells you which labelled drive holds each file. To open or copy the file, plug that drive back in.
+
+## Installation & Runtime
+
+### Can I run DiskSteward itself inside Docker?
+
+Not for real appliance use. While the repository includes a `Dockerfile` for UI/API development, DiskSteward needs direct host root access to format and mount block devices, manage Samba and kernel NFS exports, update `sshd` keys, and install `ip rule` routes. Use the **appliance image** or the **Debian `.deb` package**.
+
+### Which CPU architectures are supported?
+
+The official appliance images and CI `.deb` builds target **`amd64`**. The daemon itself is standard Go and can be compiled from source for other Linux architectures (such as `arm64`), and many official [App Store](/apps/) apps already support both `amd64` and `arm64`.
+
+## Upgrading & Operations
+
+### How do I upgrade DiskSteward?
+
+- **Debian package (`.deb`):** Install the newer `.deb` over the existing one via `sudo apt install ./disksteward_<version>.deb`. Everything under `/opt/disksteward` (SQLite database, logs, config) is preserved automatically.
+- **Appliance image:**
+  1. Take a fresh **Backup → DiskSteward → Back up now** archive to an external drive (or download it).
+  2. Write the new appliance image to the OS drive.
+  3. On the first-run screen, choose **Restore a backup** instead of creating a new owner account.
+
+### How do I change the hostname?
+
+Sign in as an admin, open the **Dashboard**, and edit **Hostname** in the **System** card. DiskSteward updates `/etc/hostname`, the running kernel hostname, and `/etc/hosts`, then restarts `avahi-daemon` so `<new-name>.local` starts working immediately. Restart `smbd` if legacy SMB clients browse by NetBIOS name.
+
+### How do I change the time zone?
+
+Sign in as an admin, open the **Dashboard**, and edit **Time zone** in the **System** card. Pick an IANA time zone (e.g. `Asia/Shanghai`, `Europe/Berlin`, `America/Los_Angeles`). DiskSteward applies it via `timedatectl` (or `/etc/localtime` + `/etc/timezone`).
+
+### What license is DiskSteward released under?
+
+DiskSteward — including core, official apps, and this website — is open source under the **Apache License 2.0**.

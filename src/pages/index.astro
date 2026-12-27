@@ -1,115 +1,539 @@
 ---
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-import "../styles/global.css";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import CopyCodeButton from "../components/CopyCodeButton";
+import { loadAppStoreCatalog } from "../lib/apps";
+
+const { apps } = await loadAppStoreCatalog();
+const previewApps = apps.slice(0, 6);
+
+const loopSteps = [
+  {
+    num: "01",
+    title: "Attach & adopt",
+    body: "Plug in a blank drive to format (ext4, XFS, exFAT, VFAT) or add an existing data drive as-is. Identity tracks filesystem UUID, partition UUID, and serial — never /dev/sdX.",
+  },
+  {
+    num: "02",
+    title: "Index in SQLite",
+    body: "DiskSteward walks the drive and stores folder and file paths in SQLite. Even after you eject the disk, every path stays browsable and searchable.",
+  },
+  {
+    num: "03",
+    title: "Create Named Dirs",
+    body: "Promote any folder to a stable Named Dir exposed to Compose as $DS_NAMED_DIR_<NAME>. Bind mounts refuse to start if the drive is detached.",
+  },
+  {
+    num: "04",
+    title: "Share & run apps",
+    body: "Export Named Dirs over SMB (with recycle bin, audit, Time Machine) or kernel NFSv3/v4.2, and install curated Docker Compose apps with one click.",
+  },
+  {
+    num: "05",
+    title: "Back up cleanly",
+    body: "Schedule deduplicated restic jobs for folders, Docker volumes, and live PostgreSQL/MySQL/MongoDB/SQLite dumps alongside system config archives.",
+  },
+  {
+    num: "06",
+    title: "Unmount & shelve",
+    body: "When a drive fills up, DiskSteward refreshes its index, removes shares, stops dependent containers, and unmounts safely. Put it on the shelf — search still tells you which drive holds a file.",
+  },
+];
+
+const features = [
+  {
+    tag: "Storage",
+    title: "UUID-tracked drives & hot-plug",
+    body: "Auto-mounts registered drives at their saved /mnt paths on reconnect. Never formats a data-bearing candidate during adoption.",
+  },
+  {
+    tag: "Search",
+    title: "Offline SQLite file index",
+    body: "Browse directories and run global path searches across mounted and shelved drives alike. Copy, move, and manage files right in the web UI.",
+  },
+  {
+    tag: "Safety",
+    title: "Guarded Named Dirs",
+    body: "Compose mounts compile to ${DS_NAMED_DIR_X:?not available} with create_host_path: false so a missing drive never fills your root disk.",
+  },
+  {
+    tag: "Apps",
+    title: "Multi-catalog Compose App Store",
+    body: "Install from the official DiskSteward catalog, CasaOS, Runtipi, or your own Git repo. Verifies compose_sha256 and blocks silent capability escalations.",
+  },
+  {
+    tag: "Sharing",
+    title: "SMB & kernel NFS exports",
+    body: "Zero-drop Samba reloads, per-share access & recycle bins, live session monitor, macOS Time Machine, plus kernel NFSv3/v4.2 client exports.",
+  },
+  {
+    tag: "Backups",
+    title: "Restic & engine-native DB dumps",
+    body: "Deduplicated restic repositories per destination drive with automatic container quiescing and native pg_dump, mysqldump, mongodump, and sqlite3 backups.",
+  },
+  {
+    tag: "Health",
+    title: "SMART monitoring & daily digest",
+    body: "Tracks host load, drive temperature, wear, and SMART health. Sends a single daily report over SMTP or webhook when something needs attention.",
+  },
+  {
+    tag: "Networking",
+    title: "Per-network proxy bypass",
+    body: "Policy-routing rules (ip rule) let selected Docker networks or individual containers egress directly to WAN on hosts running mihomo or sing-box TUN proxies.",
+  },
+];
+
+const ddSnippet = `zstd -dc disksteward-trixie-amd64.img.zst | \\
+  sudo dd of=/dev/sdX bs=4M conv=fsync status=progress`;
+
+const debSnippet = `sudo apt install ./disksteward_<version>-1+trixie_amd64.deb`;
 ---
 
-<!doctype html>
-<html lang="en" data-theme="dark">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>DiskSteward — Cold-data home NAS</title>
-    <meta
-      name="description"
-      content="Turn a spare x86 machine and a shelf of hard drives into a cold-data home NAS. Attach, index, share over SMB, run Compose apps, then unmount and shelve."
-    />
-  </head>
-  <body class="min-h-screen bg-ds-bg text-ds-fg antialiased selection:bg-ds-primary/30 selection:text-ds-fg">
-    <div class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-20">
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-ds-primary/10 blur-3xl"
-      ></div>
+<SiteLayout
+  title="DiskSteward — Cold-data home NAS for a shelf of hard drives"
+  description="Turn a spare x86 machine and a shelf of hard drives into a cold-data home NAS. Attach, index in SQLite, share over SMB/NFS, run Compose apps, then unmount and shelve."
+  active="home"
+>
+  <!-- Hero -->
+  <section class="relative overflow-hidden border-b border-ds-border/70">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute -top-48 left-1/2 h-[520px] w-[880px] -translate-x-1/2 rounded-full bg-ds-primary/10 blur-3xl"
+    ></div>
 
-      <main class="relative z-10 flex w-full max-w-2xl flex-col items-center text-center">
-        <div class="mb-8 inline-flex items-center gap-2 rounded-full border border-ds-border bg-ds-mantle/80 px-3.5 py-1.5 text-xs font-medium text-ds-muted">
-          <span class="h-2 w-2 rounded-full bg-ds-success"></span>
-          <span>Live on Cloudflare Workers</span>
+    <div class="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
+      <div class="lg:col-span-6">
+        <div class="inline-flex items-center gap-2 rounded-full border border-ds-border bg-ds-mantle/90 px-3.5 py-1 text-xs font-medium text-ds-muted">
+          <span class="h-1.5 w-1.5 rounded-full bg-ds-success"></span>
+          <span>Open Source</span>
           <span class="text-ds-border">·</span>
-          <span class="font-mono text-ds-primary">Apache-2.0</span>
+          <span class="font-mono text-ds-primary">Apache 2.0</span>
+          <span class="text-ds-border">·</span>
+          <span>Debian 12 & 13</span>
         </div>
 
-        <div class="mb-6 flex items-center gap-3.5">
-          <svg
-            class="h-12 w-12 shrink-0 text-ds-primary"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 2.5 20 5.6v5.9c0 4.4-3.3 7.7-8 9.5-4.7-1.8-8-5.1-8-9.5V5.6Z" />
-            <ellipse cx="12" cy="8.7" rx="4.3" ry="1.6" />
-            <path d="M7.7 8.7v5.2c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6V8.7" />
-            <path d="M7.7 11.3c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6" />
-          </svg>
-          <h1 class="text-4xl font-semibold tracking-tight text-ds-fg sm:text-5xl">
-            DiskSteward
-          </h1>
-        </div>
+        <h1 class="mt-5 text-4xl font-semibold tracking-tight text-ds-fg sm:text-5xl lg:leading-[1.1]">
+          Cold-data home NAS for a shelf of hard drives.
+        </h1>
 
-        <p class="max-w-xl text-base leading-relaxed text-ds-muted sm:text-lg">
-          A <span class="text-ds-fg font-medium">cold-data home NAS</span> for a spare x86 machine
-          and a shelf of hard drives. Attach a drive, index it in SQLite, share it over SMB, mount
-          it into Docker Compose apps, then unmount and shelve it when it is full.
+        <p class="mt-5 max-w-xl text-base leading-relaxed text-ds-muted sm:text-lg">
+          Turn a spare x86 machine into a calm, boring home server. Attach a drive, index it in
+          SQLite, share over SMB or NFS, mount it into Docker Compose apps, then unmount and shelve
+          it when it is full.
         </p>
 
-        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="/docs/"
-            class="inline-flex items-center gap-2 rounded-lg bg-ds-primary px-5 py-2.5 text-sm font-semibold text-ds-crust transition hover:brightness-110"
-          >
-            Documentation
-          </a>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
           <a
             href="/docs/quickstart/"
-            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-surface px-5 py-2.5 text-sm font-medium text-ds-fg transition hover:bg-ds-surface-hover"
+            class="inline-flex items-center gap-2 rounded-lg bg-ds-primary px-5 py-2.5 text-sm font-semibold text-ds-crust transition hover:brightness-110"
           >
-            Quickstart
+            Quickstart Guide
+            <span aria-hidden="true">→</span>
           </a>
           <a
-            href="https://github.com/DiskSteward"
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-mantle px-5 py-2.5 text-sm font-medium text-ds-muted transition hover:text-ds-fg"
+            href="/apps/"
+            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-surface px-5 py-2.5 text-sm font-medium text-ds-fg transition hover:bg-ds-surface-hover"
           >
-            GitHub
+            Browse App Store ({apps.length})
+          </a>
+          <a
+            href="/docs/"
+            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-mantle px-4 py-2.5 text-sm font-medium text-ds-muted transition hover:text-ds-fg"
+          >
+            Read Docs
           </a>
         </div>
 
-        <div class="mt-12 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
-          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
-            <div class="font-mono text-xs text-ds-primary">01 · Cold Data</div>
-            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
-              No RAID or storage pools. Drives attach, get indexed, and go back on the shelf.
-            </p>
+        <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ds-muted">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full bg-ds-primary"></span>
+            Single Go daemon + SQLite
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full bg-ds-primary"></span>
+            No RAID or proprietary FS
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full bg-ds-primary"></span>
+            No cloud account
+          </span>
+        </div>
+      </div>
+
+      <!-- Authentic UI Preview Panel -->
+      <div class="lg:col-span-6">
+        <div class="rounded-2xl border border-ds-border bg-ds-mantle shadow-2xl shadow-ds-crust/60">
+          <!-- Window bar -->
+          <div class="flex items-center justify-between border-b border-ds-border/80 bg-ds-crust/70 px-4 py-3 rounded-t-2xl">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-ds-danger/70"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-ds-warning/70"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-ds-success/70"></span>
+              <span class="ml-2 font-mono text-xs text-ds-muted">http://disksteward.local:7086</span>
+            </div>
+            <span class="rounded bg-ds-success/15 px-2 py-0.5 font-mono text-[11px] text-ds-success">
+              SMART healthy
+            </span>
           </div>
-          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
-            <div class="font-mono text-xs text-ds-primary">02 · Offline Index</div>
-            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
-              File and folder paths live in SQLite, so search keeps working after ejection.
-            </p>
-          </div>
-          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
-            <div class="font-mono text-xs text-ds-primary">03 · Small & Boring</div>
-            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
-              Debian, Go, SQLite, Samba, restic, and Docker Compose. No cloud account required.
-            </p>
+
+          <!-- Drives & Shelf View -->
+          <div class="space-y-4 p-5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-ds-fg">Storage · Drives & Shelf Index</span>
+              <span class="font-mono text-ds-muted">2 mounted · 1 shelved</span>
+            </div>
+
+            <div class="space-y-2.5">
+              <!-- Mounted drive -->
+              <div class="rounded-lg border border-ds-border/80 bg-ds-surface/75 p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs font-semibold text-ds-fg">MEDIA-04</span>
+                    <span class="rounded-full bg-ds-success/15 px-2 py-0.5 text-[10px] font-medium text-ds-success">
+                      Mounted
+                    </span>
+                    <span class="hidden text-[11px] text-ds-muted sm:inline">ext4 · 8 TB · 34°C</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-ds-muted">/mnt/media-04</span>
+                </div>
+                <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-ds-crust">
+                  <div class="h-full w-[74%] rounded-full bg-ds-primary"></div>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ds-muted">
+                  <span>
+                    Named dir: <code class="font-mono text-ds-primary">$DS_NAMED_DIR_MEDIA</code>
+                  </span>
+                  <span>SMB · Jellyfin (ro)</span>
+                </div>
+              </div>
+
+              <!-- Shelved offline drive -->
+              <div class="rounded-lg border border-dashed border-ds-border bg-ds-bg/70 p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs font-semibold text-ds-fg">ARCHIVE-2024</span>
+                    <span class="rounded-full bg-ds-warning/15 px-2 py-0.5 text-[10px] font-medium text-ds-warning">
+                      Shelved · Offline
+                    </span>
+                  </div>
+                  <span class="font-mono text-[11px] text-ds-muted">14,820 indexed paths</span>
+                </div>
+                <div class="mt-2.5 rounded-md border border-ds-border/60 bg-ds-crust px-3 py-2 font-mono text-[11px] text-ds-muted">
+                  <span class="text-ds-primary">search:</span> "2024-kyoto-raw.tar" →{" "}
+                  <span class="text-ds-fg">ARCHIVE-2024:/photos/trips/</span>
+                </div>
+              </div>
+
+              <!-- Backup drive -->
+              <div class="rounded-lg border border-ds-border/80 bg-ds-surface/55 p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="font-mono text-xs font-semibold text-ds-fg">BACKUP-01</span>
+                    <span class="rounded-full bg-ds-success/15 px-2 py-0.5 text-[10px] font-medium text-ds-success">
+                      Mounted
+                    </span>
+                    <span class="hidden text-[11px] text-ds-muted sm:inline">XFS · 4 TB</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-ds-success">restic ok · 03:00</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </main>
-
-      <footer class="relative z-10 mt-16 flex flex-wrap items-center justify-center gap-4 text-xs text-ds-muted">
-        <span>DiskSteward</span>
-        <span class="text-ds-border">·</span>
-        <a href="/api/health" class="font-mono hover:text-ds-primary">/api/health</a>
-        <span class="text-ds-border">·</span>
-        <span>Licensed under Apache 2.0</span>
-      </footer>
+      </div>
     </div>
-  </body>
-</html>
+  </section>
+
+  <!-- Cold-data loop -->
+  <section class="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+    <div class="max-w-2xl">
+      <div class="font-mono text-xs uppercase tracking-wider text-ds-primary">The Cold-Data Loop</div>
+      <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+        Built around drives that come and go.
+      </h2>
+      <p class="mt-3 text-sm leading-relaxed text-ds-muted sm:text-base">
+        Traditional NAS appliances assume every drive spins forever inside an array. DiskSteward is
+        designed for the opposite lifecycle: fill a disk, index it, back up what matters, and put it
+        on the shelf.
+      </p>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {
+        loopSteps.map((step) => (
+          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/85 p-5">
+            <div class="font-mono text-xs font-semibold text-ds-primary">{step.num}</div>
+            <h3 class="mt-2 text-base font-semibold text-ds-fg">{step.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ds-muted">{step.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Philosophy: Is vs Isn't -->
+  <section class="border-y border-ds-border/70 bg-ds-mantle/45">
+    <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+      <div class="max-w-2xl">
+        <div class="font-mono text-xs uppercase tracking-wider text-ds-primary">Product Scope</div>
+        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+          Small and boring on purpose.
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-ds-muted sm:text-base">
+          One drive is never a backup. Instead of burying your data inside a complex storage stack,
+          DiskSteward pairs plain Linux filesystems with restic backup jobs and distributed copies
+          via Syncthing.
+        </p>
+      </div>
+
+      <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="rounded-2xl border border-ds-success/30 bg-ds-mantle p-6">
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ds-success">
+            <span class="h-2 w-2 rounded-full bg-ds-success"></span>
+            Built for
+          </div>
+          <ul class="mt-4 space-y-3 text-sm text-ds-fg/90">
+            <li class="flex gap-2.5">
+              <span class="text-ds-success">✓</span>
+              <span>Media libraries, photo archives, and cold backups on plain ext4, XFS, exFAT, or VFAT drives</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-success">✓</span>
+              <span>Finding a file on an unplugged drive in seconds via the persistent SQLite index</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-success">✓</span>
+              <span>Spare mini-PCs, old desktops, and living-room HTPCs (with the Kodi media image)</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-success">✓</span>
+              <span>Redundancy through restic backup jobs + Syncthing or offline second-copy drives</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-success">✓</span>
+              <span>Safe, repeatable attach/share/detach operations on hardware allowed to be powered off</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border border-ds-border bg-ds-bg/80 p-6">
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ds-muted">
+            <span class="h-2 w-2 rounded-full bg-ds-muted"></span>
+            Deliberately not built for
+          </div>
+          <ul class="mt-4 space-y-3 text-sm text-ds-muted">
+            <li class="flex gap-2.5">
+              <span class="text-ds-danger">✕</span>
+              <span>RAID, parity, LVM, storage pools, or ZFS / Btrfs dataset management</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-danger">✕</span>
+              <span>Filesystem snapshots or SMB "Previous Versions"</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-danger">✕</span>
+              <span>High availability, clustering, multi-host replication, or iSCSI block storage</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-danger">✕</span>
+              <span>FTP / FTPS servers (use SMB, SFTPGo from the App Store, or built-in OpenSSH SFTP)</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-ds-danger">✕</span>
+              <span>Cloud accounts, telemetry, or an always-on external control plane</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Install methods -->
+  <section class="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="max-w-2xl">
+        <div class="font-mono text-xs uppercase tracking-wider text-ds-primary">Deployment</div>
+        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+          Boot an appliance image or install a Debian package.
+        </h2>
+      </div>
+      <a
+        href="/docs/quickstart/"
+        class="text-sm font-medium text-ds-primary hover:underline"
+      >
+        Full Quickstart →
+      </a>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="flex flex-col justify-between rounded-xl border border-ds-border bg-ds-mantle p-6">
+        <div>
+          <span class="rounded bg-ds-primary/15 px-2 py-0.5 font-mono text-[11px] font-medium text-ds-primary">
+            Recommended · New Machine
+          </span>
+          <h3 class="mt-3 text-lg font-semibold text-ds-fg">Appliance Disk Image</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ds-muted">
+            Complete Debian 13 (trixie) whole-disk image for BIOS and UEFI. Grows to fill the target
+            drive on first boot and announces <code class="font-mono text-xs text-ds-fg">disksteward.local:7086</code> via mDNS.
+          </p>
+        </div>
+
+        <div class="mt-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[11px] text-ds-muted">Write to disk</span>
+            <CopyCodeButton client:load text={ddSnippet} label="Copy" />
+          </div>
+          <pre class="overflow-x-auto rounded-lg border border-ds-border/70 bg-ds-crust p-3 font-mono text-[11px] leading-relaxed text-ds-fg"><code>{ddSnippet}</code></pre>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-between rounded-xl border border-ds-border bg-ds-mantle p-6">
+        <div>
+          <span class="rounded bg-ds-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ds-fg">
+            Living-Room HTPC
+          </span>
+          <h3 class="mt-3 text-lg font-semibold text-ds-fg">Media Image (Kodi)</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ds-muted">
+            Same Debian 13 appliance base plus <code class="font-mono text-xs text-ds-fg">disksteward-media</code>:
+            boots straight into Kodi over HDMI audio with Jellyfin add-on dependencies preinstalled,
+            plus GNOME & XFCE sessions on exit.
+          </p>
+        </div>
+
+        <div class="mt-5 flex items-center justify-between border-t border-ds-border/60 pt-4 text-xs">
+          <span class="font-mono text-ds-muted">~884 MB compressed · amd64</span>
+          <a href="/docs/guides/appliance-and-media/" class="font-medium text-ds-primary hover:underline">
+            Media docs →
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-between rounded-xl border border-ds-border bg-ds-mantle p-6">
+        <div>
+          <span class="rounded bg-ds-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ds-fg">
+            Existing Debian 12 / 13
+          </span>
+          <h3 class="mt-3 text-lg font-semibold text-ds-fg">Debian Package (.deb)</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ds-muted">
+            Pulls Samba, smartmontools, restic, and filesystem utilities via <code class="font-mono text-xs">apt</code>,
+            starts <code class="font-mono text-xs">disksteward.service</code>, and preserves
+            <code class="font-mono text-xs">/opt/disksteward</code> across upgrades.
+          </p>
+        </div>
+
+        <div class="mt-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[11px] text-ds-muted">Install package</span>
+            <CopyCodeButton client:load text={debSnippet} label="Copy" />
+          </div>
+          <pre class="overflow-x-auto rounded-lg border border-ds-border/70 bg-ds-crust p-3 font-mono text-[11px] leading-relaxed text-ds-fg"><code>{debSnippet}</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured App Store -->
+  <section class="border-y border-ds-border/70 bg-ds-mantle/45">
+    <div class="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="max-w-2xl">
+          <div class="font-mono text-xs uppercase tracking-wider text-ds-primary">Official App Store</div>
+          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+            Curated Compose apps tuned for detachable drives.
+          </h2>
+          <p class="mt-3 text-sm leading-relaxed text-ds-muted sm:text-base">
+            Every app separates system-disk state (Docker volumes) from cold-data media and archive
+            folders (guarded Named Dirs). Also supports CasaOS, Runtipi, and custom Git stores.
+          </p>
+        </div>
+        <a
+          href="/apps/"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-ds-border bg-ds-surface px-4 py-2 text-sm font-medium text-ds-fg transition hover:bg-ds-surface-hover"
+        >
+          View all {apps.length} apps →
+        </a>
+      </div>
+
+      <div class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {
+          previewApps.map((app) => (
+            <a
+              href={`/apps/${app.id}/`}
+              class="group flex flex-col justify-between rounded-xl border border-ds-border/90 bg-ds-mantle p-5 transition hover:border-ds-primary/70 hover:bg-ds-surface/60"
+            >
+              <div>
+                <div class="flex items-center gap-3">
+                  <div
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ds-border bg-ds-bg p-2 [&>svg]:h-full [&>svg]:w-full"
+                    set:html={app.iconSvg}
+                  />
+                  <div class="min-w-0">
+                    <h3 class="truncate text-sm font-semibold text-ds-fg group-hover:text-ds-primary">
+                      {app.name}
+                    </h3>
+                    <div class="text-xs text-ds-muted">
+                      {app.categoryLabel} · <span class="font-mono">{app.version}</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="mt-3 text-xs leading-relaxed text-ds-muted">{app.tagline}</p>
+              </div>
+              <div class="mt-4 flex items-center justify-between border-t border-ds-border/60 pt-3 text-[11px] text-ds-muted">
+                <span class="font-mono">{app.license ?? "Open Source"}</span>
+                <span class="font-medium text-ds-primary">Inspect →</span>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Matrix -->
+  <section class="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+    <div class="max-w-2xl">
+      <div class="font-mono text-xs uppercase tracking-wider text-ds-primary">Capabilities</div>
+      <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+        Everything needed to run a cold-data home server.
+      </h2>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        features.map((f) => (
+          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-5">
+            <div class="font-mono text-[11px] text-ds-primary">{f.tag}</div>
+            <h3 class="mt-2 text-sm font-semibold text-ds-fg">{f.title}</h3>
+            <p class="mt-2 text-xs leading-relaxed text-ds-muted">{f.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Bottom CTA -->
+  <section class="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+    <div class="rounded-2xl border border-ds-border bg-gradient-to-br from-ds-mantle via-ds-surface/70 to-ds-mantle p-8 text-center sm:p-12">
+      <h2 class="text-2xl font-semibold tracking-tight text-ds-fg sm:text-3xl">
+        Put that spare machine and shelf of drives to work.
+      </h2>
+      <p class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ds-muted sm:text-base">
+        Open source under Apache 2.0. Read the Quickstart to flash the Debian 13 appliance image or
+        install the package on your existing Debian host.
+      </p>
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/docs/quickstart/"
+          class="rounded-lg bg-ds-primary px-5 py-2.5 text-sm font-semibold text-ds-crust transition hover:brightness-110"
+        >
+          Start with Quickstart
+        </a>
+        <a
+          href="/docs/"
+          class="rounded-lg border border-ds-border bg-ds-bg px-5 py-2.5 text-sm font-medium text-ds-fg transition hover:bg-ds-surface"
+        >
+          Explore Documentation
+        </a>
+      </div>
+    </div>
+  </section>
+</SiteLayout>

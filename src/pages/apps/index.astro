@@ -1,0 +1,104 @@
+---
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import AppStoreBrowser from "../../components/AppStoreBrowser";
+import { loadAppStoreCatalog } from "../../lib/apps";
+
+const { store, apps } = await loadAppStoreCatalog();
+---
+
+<SiteLayout
+  title="App Store — DiskSteward"
+  description="Curated Docker Compose apps built for DiskSteward cold-data home servers, with safe Named Dir bindings and zero-script declarative manifests."
+  active="apps"
+>
+  <section class="border-b border-ds-border/70 bg-ds-mantle/50">
+    <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 rounded-full border border-ds-border bg-ds-bg px-3 py-1 text-xs text-ds-muted">
+            <span class="h-1.5 w-1.5 rounded-full bg-ds-success"></span>
+            <span>Synced from</span>
+            <a
+              href={store.url}
+              target="_blank"
+              rel="noreferrer"
+              class="font-mono text-ds-primary hover:underline"
+            >
+              DiskSteward/disksteward-apps
+            </a>
+          </div>
+
+          <h1 class="mt-4 text-3xl font-semibold tracking-tight text-ds-fg sm:text-4xl">
+            Official App Store
+          </h1>
+          <p class="mt-3 text-base leading-relaxed text-ds-muted">
+            Curated Docker Compose stacks designed for detachable cold-data drives. App state stays
+            in system-disk Docker volumes, while media and data folders bind through guarded
+            <code class="mx-1 rounded bg-ds-crust px-1.5 py-0.5 font-mono text-xs text-ds-primary">
+              $DS_NAMED_DIR_*
+            </code>
+            variables so a detached drive never writes into an empty mountpoint.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <a
+            href="/docs/guides/apps-and-docker/"
+            class="rounded-lg border border-ds-border bg-ds-surface px-4 py-2 text-sm font-medium text-ds-fg transition hover:bg-ds-surface-hover"
+          >
+            App Store Guide
+          </a>
+          <a
+            href={store.url}
+            target="_blank"
+            rel="noreferrer"
+            class="rounded-lg bg-ds-primary px-4 py-2 text-sm font-semibold text-ds-crust transition hover:brightness-110"
+          >
+            Submit an App
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+    <AppStoreBrowser client:load apps={apps} />
+  </section>
+
+  <section class="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-5">
+        <div class="font-mono text-xs text-ds-primary">01 · Cold-data safe mounts</div>
+        <h2 class="mt-2 text-sm font-semibold text-ds-fg">Detached drives never corrupt `/`</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+          Every binding compiles to
+          <code class="rounded bg-ds-crust px-1 py-0.5 font-mono text-[11px] text-ds-fg">
+            {"${DS_NAMED_DIR_X:?not available}"}
+          </code>
+          with <code class="font-mono text-[11px]">create_host_path: false</code>. DiskSteward
+          refuses to start an app whose target drive is on the shelf.
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-5">
+        <div class="font-mono text-xs text-ds-primary">02 · Zero scripts, SHA-256 verified</div>
+        <h2 class="mt-2 text-sm font-semibold text-ds-fg">Offline installs from SQLite cache</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+          Catalog metadata is purely declarative YAML — never executed. Installs and updates verify
+          <code class="font-mono text-[11px]">compose_sha256</code>, preserve your bindings and
+          ports, and refuse updates that silently add privileged capabilities.
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-5">
+        <div class="font-mono text-xs text-ds-primary">03 · Bring your own catalog</div>
+        <h2 class="mt-2 text-sm font-semibold text-ds-fg">Native, CasaOS & Runtipi stores</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+          Add any GitHub/Gitea repo, ZIP archive, or local directory as a custom store in
+          <strong class="text-ds-fg">Apps → Stores</strong>. DiskSteward natively translates
+          CasaOS and Runtipi catalogs too.
+        </p>
+      </div>
+    </div>
+  </section>
+</SiteLayout>

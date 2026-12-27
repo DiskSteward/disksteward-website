@@ -22,6 +22,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Checkout official App Store catalog
+        uses: actions/checkout@v4
+        with:
+          repository: DiskSteward/disksteward-apps
+          path: vendor/disksteward-apps
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 

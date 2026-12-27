@@ -1,0 +1,46 @@
+---
+title: SMB & NFS Sharing
+description: Share Named Dirs across Windows, macOS, Linux, and media players with Samba and kernel NFS.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+DiskSteward focuses on the two sharing protocols that cover real-world home and homelab clients: **SMB/CIFS** and **kernel NFS**. Both export [Named Dirs](/docs/guides/drives-and-named-dirs/) so detached drives are cleanly removed from exports instead of serving empty mountpoints.
+
+## SMB (Samba)
+
+Open **Sharing → SMB** to create shares backed by any Named Dir. DiskSteward manages Samba's configuration fragments and reloads `smbd` **without dropping active client sessions**.
+
+### Supported features
+
+- **Access control:** Choose guest access or per-user read-only / read-write permissions mapped to local DiskSteward accounts.
+- **Hidden shares & client restrictions:** Hide shares from network browse lists and restrict access with `hosts allow` / `hosts deny` rules.
+- **Recycle bin per share:** Soft-delete files into a share recycle folder while preserving directory structure, with configurable max file size and retention cleanup.
+- **Audit logging & live sessions:** Inspect connected clients, open files, and SMB audit events right from the SMB workspace.
+- **macOS & Time Machine:** Toggle Apple `vfs_fruit` metadata compatibility and Time Machine volume advertisements per share.
+
+<Aside type="note">
+  When you change your host's hostname from the Dashboard, Avahi mDNS updates immediately, while Samba keeps the NetBIOS name read at startup. Restart `smbd` if legacy SMB clients browse by NetBIOS name.
+</Aside>
+
+## NFS (Kernel Server)
+
+Open **Sharing → NFS** to export Named Dirs to Linux desktops, Kodi/CoreELEC boxes, Raspberry Pis, or Proxmox/ESXi hosts.
+
+DiskSteward drives Debian's **`nfs-kernel-server`** using managed fragments:
+- `/etc/exports.d/disksteward.exports`
+- `/etc/nfs.conf.d/disksteward.conf`
+- Applied atomically via `exportfs -ra`
+
+### Defaults & options
+
+- **Protocols:** NFSv3 and NFSv4.2 enabled out of the box.
+- **Safe defaults:** New exports default to **read-only** with explicit client IP/CIDR allow-lists.
+- **Squash modes:** Supports `root_squash` and `all_squash` mapped to a chosen local UID/GID.
+
+## Why FTP / FTPS is not built in
+
+DiskSteward deliberately excludes FTP and FTPS from the Sharing module:
+
+- FTP carries plaintext credentials (or brittle passive-port / TLS session-reuse quirks) and unmaintained distro packages with recurring CVEs.
+- Most cameras, scanners, and routers that need file drops can use **SMB**, **OpenSSH SFTP** (already available on port 22 for accounts with SSH enabled), or **[SFTPGo](/apps/sftpgo/)** from the [App Store](/apps/).

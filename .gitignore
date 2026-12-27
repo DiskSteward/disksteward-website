@@ -3,6 +3,7 @@ dist/
 .astro/
 .cloudflare/
 .wrangler/
+vendor/
 
 # Dependencies
 node_modules/

@@ -1,14 +1,67 @@
 ---
-title: DiskSteward Documentation
-description: Overview of DiskSteward, a cold-data home NAS for a spare x86 machine and a shelf of hard drives.
+title: Overview & Philosophy
+description: What DiskSteward is, who it is built for, and the deliberate non-goals behind its cold-data design.
 ---
 
-DiskSteward turns a spare x86 machine and a shelf of hard drives into a **cold-data home NAS**.
+import { Aside, Card, CardGrid } from "@astrojs/starlight/components";
 
-Attach a drive, initialize and index it, share it over SMB, mount it into Docker Compose apps, then unmount and shelve it when it is full. A single Go daemon and a web UI manage the whole loop.
+DiskSteward turns a spare x86 machine and a shelf of hard drives into a **cold-data home NAS**. Attach a drive, initialize or adopt it, index its contents in SQLite, share it over SMB or NFS, mount folders into Docker Compose apps, and unmount and shelve it when it is full.
 
-- **Cold data first.** Drives come and go.
-- **The index outlives the drive.** File and folder paths are indexed in SQLite, so search still works when the drive is on the shelf.
-- **Small and boring.** Debian, Go, SQLite, Samba, restic, and Docker.
+A single Go daemon and an embedded web UI manage the whole loop.
 
-Full documentation and the App Store directory are being populated next — start with the [Quickstart](/docs/quickstart/).
+## Philosophy
+
+<CardGrid>
+  <Card title="Cold data first" icon="seti:db">
+    Drives come and go. The normal end of a drive's life is *unmount, detach, put it on the shelf* — not keeping an array spinning forever.
+  </Card>
+  <Card title="The index outlives the drive" icon="magnifier">
+    File and folder paths are indexed in SQLite, so search and directory browsing continue to work even when the drive is unplugged.
+  </Card>
+  <Card title="One drive is not a backup" icon="warning">
+    Instead of parity on one host, protect irreplaceable data with restic backup jobs plus a second copy on an offline drive or another machine via Syncthing.
+  </Card>
+  <Card title="Small and boring" icon="laptop">
+    Debian, Go, SQLite, Samba, kernel NFS, restic, and Docker Compose. No cloud account, no proprietary filesystem, no always-on external control plane.
+  </Card>
+</CardGrid>
+
+## Who it is for
+
+- **Ideal for:** homelab owners and families with a pile of media or archive drives, a spare mini-PC or desktop (or living-room HTPC), and no interest in operating a RAID or ZFS array.
+- **Not for:** anyone who needs high availability, strict uptime SLAs, multi-host replication, compliance tooling, or a guarantee that a single attached drive is durable.
+
+## Deliberate non-goals
+
+DiskSteward explicitly avoids building a storage stack on top of Linux:
+
+- **No RAID, parity, LVM, storage pools, or ZFS/Btrfs dataset management.** Use plain `ext4`, `XFS`, `exFAT`, or `VFAT` drives that any Linux machine can mount directly.
+- **No filesystem snapshots or SMB "Previous Versions".**
+- **No clustering, HA, multi-host replication, or iSCSI block exports.**
+- **No FTP / FTPS sharing.** Use SMB, an app like [SFTPGo](/apps/sftpgo/), or the host's OpenSSH SFTP server.
+- **No built-in reverse proxy, certificate manager, or VPN server.**
+
+<Aside type="tip">
+  Looking for distributed copies across your laptop, phone, and home server? Install **[Syncthing](/apps/syncthing/)** from the [App Store](/apps/) alongside DiskSteward's scheduled [restic backup jobs](/docs/guides/backups/).
+</Aside>
+
+## Feature summary
+
+| Area | What is supported |
+| --- | --- |
+| **Dashboard** | Host load, storage usage, actionable warnings, OS update state, hostname & timezone |
+| **Drives** | Hot-plug, initialize (`ext4`/`XFS`/`exFAT`/`VFAT`), add as-is, auto-mount, safe unmount, owner & permissions |
+| **File index** | Browse mounted or shelved drives, global search, copy/cut/paste, delete |
+| **Named dirs** | Stable folders exposed to Compose as `$DS_NAMED_DIR_<NAME>` with detached-drive protection |
+| **Docker & Apps** | Compose projects, containers, images, volumes, networks, registries, plus Native, CasaOS & Runtipi app stores |
+| **Sharing** | SMB (recycle bin, audit, live sessions, macOS Time Machine) and kernel NFSv3/v4.2 client exports |
+| **Backups** | DiskSteward system archive (SQLite + Compose) and restic folder, volume, and database jobs |
+| **Health & Alerts** | Host history, SMART, temperature, wear, daily digest via SMTP or webhook + optional heartbeat |
+| **Users & SSH** | Local Linux accounts, admin/operator/viewer roles, opt-in per-account SSH keys |
+| **Media mode** | Living-room Debian 13 image booting straight into Kodi over HDMI with GNOME/XFCE fallback |
+| **REST API** | Full OpenAPI specification and Swagger UI at `/api/docs` |
+
+## Next steps
+
+- Follow the **[Quickstart](/docs/quickstart/)** to flash an appliance image or install the `.deb`.
+- Browse the **[Official App Store](/apps/)** to see curated cold-data Compose apps.

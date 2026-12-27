@@ -1,0 +1,42 @@
+---
+title: Proxy Bypass for Compose Apps
+description: Route specific Docker networks or individual containers directly to WAN on hosts running a TUN-mode transparent proxy like mihomo or sing-box.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+If your home server runs a host-wide TUN-mode transparent proxy (such as `mihomo`/Clash.Meta or `sing-box` with `auto-route`), forwarded traffic from Docker bridges is pulled into the TUN interface automatically. That breaks apps that need direct WAN egress, real public IP addresses, or inbound port forwarding — such as [qBittorrent](/apps/qbittorrent/), private-tracker relays, or game/voice servers.
+
+DiskSteward solves this cleanly using **Linux policy routing (`ip rule`)** configured per Docker network, with optional per-container overrides.
+
+## Why proxy rules inside mihomo/sing-box fail
+
+When Docker forwards bridge traffic into a TUN interface, Docker's own `POSTROUTING MASQUERADE` rule rewrites the container's source IP to the TUN address (`198.18.0.1`). By the time the proxy inspects the packet, source-IP matching rules like `SRC-IP-CIDR,172.22.0.2/32,DIRECT` no longer match.
+
+## How DiskSteward bypasses the proxy
+
+DiskSteward installs targeted `ip rule` entries at priorities **below** the proxy's `9000+` rule band (without editing your proxy config, `iptables`/`nftables`, or Compose files):
+
+```sh
+# Network-wide direct WAN route (example)
+ip rule add from 172.22.0.0/16 lookup main pref 100
+
+# Optional per-container /32 override (evaluated before the network rule)
+ip rule add from 172.22.0.2/32 lookup 2022 pref 50
+```
+
+- **Data and DNS together:** Docker's embedded DNS (`127.0.0.11`) forwards upstream queries using the container's source IP, so matching the source subnet/IP bypasses fake-ip DNS as well — provided the container's upstream resolver returns real IPs.
+- **Survives proxy restarts & reboots:** Proxy daemons only clean up their own `9000–9010` band on restart, leaving DiskSteward's rules intact. On host reboot, DiskSteward reconciles all saved routes from SQLite automatically at startup.
+- **Per-container overrides:** Two services can share the same Docker bridge while one routes directly to WAN and the other stays behind the proxy.
+
+## Configuring a route
+
+1. Open **Docker → Networks** and select the target Docker network.
+2. Choose **Route** and select either:
+   - **Automatic** — no DiskSteward rule; host policy applies.
+   - **Routing table (e.g. `main`)** — sends the network's IPv4 subnet directly via that table.
+3. Optionally add a **container override** on the same dialog to pin a single container's `/32` IP to a different routing table.
+
+<Aside type="tip">
+  If your LAN router itself forwards DNS to a fake-ip proxy, make sure direct-routed containers use a real upstream DNS server so DNS queries don't resolve to `198.18.x.x`.
+</Aside>

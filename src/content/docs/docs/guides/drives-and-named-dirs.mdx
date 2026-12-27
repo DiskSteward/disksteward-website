@@ -1,0 +1,74 @@
+---
+title: Drives, Offline Index & Named Dirs
+description: How DiskSteward identifies drives safely, indexes paths in SQLite for offline search, and guards Docker mounts with Named Dirs.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+DiskSteward's core invariant is that **drives are removable archives**, not permanent members of a storage pool.
+
+## Stable drive identity
+
+Linux device names (`/dev/sda`, `/dev/sdb`) change across reboots and USB ports. DiskSteward never identifies drives by device node. Instead, it resolves identity in strict priority order:
+
+1. **Filesystem UUID** (`blkid` UUID)
+2. **Partition UUID** (GPT `PARTUUID`)
+3. **Disk serial number**
+
+When a registered drive is reattached on any port, DiskSteward recognizes it and auto-mounts it back at its saved mountpoint under `/mnt/...`.
+
+## Initialize vs Add as-is
+
+When you attach an unregistered disk, it appears under **Storage → Drives** as a pending candidate:
+
+- **Initialize** formats an empty drive (`ext4`, `XFS`, `exFAT`, or `VFAT`), applies a label and mountpoint, sets the owning Linux user/permissions, and runs an initial file index.
+- **Add as-is** adopts a drive that already holds data. DiskSteward mounts it at your chosen path and indexes it **without ever offering to format it**. Reformatting a data-bearing drive is always a separate, explicitly confirmed destructive action.
+
+## Offline SQLite file index
+
+Every indexed drive stores its directory tree and file paths in DiskSteward's SQLite database:
+
+- **Browse while offline:** Open **Storage → Files** to explore folders on a detached drive just as if it were attached.
+- **Global search across shelves:** Search matches both mounted and shelved drives and shows which labelled drive owns each path.
+- **Automatic refresh on unmount:** Before unmounting a drive, DiskSteward refreshes its index so the shelved snapshot matches what was actually written.
+
+To open, download, or copy a file from a shelved drive, plug that drive back in — it auto-mounts and the path becomes live again.
+
+## Named Dirs (`$DS_NAMED_DIR_<NAME>`)
+
+**Named Dirs** decouple your shares and Docker containers from raw mountpoints.
+
+1. Open **Storage → Files**, open a drive, and promote a folder to a Named Dir (e.g. `MEDIA`, `PHOTOS`, `BACKUPS`).
+2. DiskSteward exposes it to Compose stacks as `$DS_NAMED_DIR_<NAME>`.
+
+### Why Named Dirs matter for cold data
+
+If you bind-mount `/mnt/media-04/movies` directly into Docker and the drive is unplugged, Docker will silently create an empty `/mnt/media-04/movies` folder on your root OS disk and let containers fill up `/`.
+
+DiskSteward prevents this in two layers:
+
+- Every Compose binding from the App Store or Named Dir picker renders to:
+  ```yaml
+  volumes:
+    - type: bind
+      source: "${DS_NAMED_DIR_MEDIA:?named dir MEDIA is not available}"
+      target: /media
+      bind:
+        create_host_path: false
+  ```
+- A Named Dir variable only resolves while its underlying drive is **mounted**. DiskSteward refuses to start a Compose project whose bind source lives on a detached drive.
+
+<Aside type="tip">
+  You can attach a Named Dir to an existing Compose project directly from **Storage → Named dirs → Docker volume** (or by typing `$` inside the Compose editor for interactive suggestions).
+</Aside>
+
+## Safe unmount & shelving
+
+When you click **Unmount** on a drive:
+
+1. DiskSteward checks which SMB/NFS shares and running Docker containers use Named Dirs on that drive and asks for confirmation.
+2. It refreshes the SQLite file index.
+3. It removes the drive's active shares and stops dependent containers cleanly.
+4. It unmounts the filesystem so you can physically disconnect and shelve the drive.
+
+The drive record and its full file index remain in DiskSteward as an offline archive.

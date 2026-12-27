@@ -1,11 +1,102 @@
 ---
 title: Quickstart
-description: Install DiskSteward via the Debian 13 appliance image, living-room media image, or Debian package.
+description: Install DiskSteward using the Debian 13 appliance image, living-room media image, or Debian package, and walk through the cold-data loop.
 ---
 
-DiskSteward ships in two primary formats for Debian-based x86 machines:
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
-1. **Appliance image** — complete Debian 13 whole-disk image booting straight into DiskSteward on port `7086` (`http://disksteward.local:7086`).
-2. **Debian package (`.deb`)** — install onto an existing Debian 12 or Debian 13 host alongside Samba, smartmontools, restic, and Docker.
+Choose the deployment method that matches your hardware.
 
-Detailed installation steps, checksum verification, and first-boot walkthroughs will be expanded in the full documentation rollout.
+<Tabs>
+  <TabItem label="Appliance Image (Recommended)">
+    The **appliance disk image** is a complete Debian 13 (`trixie`, `amd64`) system that boots on both BIOS and UEFI without an installer. It gets an IP over DHCP, announces `http://disksteward.local:7086` via Avahi mDNS, and grows its root filesystem to fill the target disk on first boot.
+
+    ```sh
+    # Verify checksum
+    sha256sum -c disksteward-trixie-amd64.img.zst.sha256
+
+    # Inspect target disk carefully — dd erases the whole drive
+    lsblk
+
+    # Write directly to the whole disk (not a partition)
+    zstd -dc disksteward-trixie-amd64.img.zst | \
+      sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+    ```
+
+    <Aside type="caution">
+      Boot the target machine with **Secure Boot disabled**. For building the image from source (`make image`) or testing it in QEMU, see [Appliance & Media Images](/docs/guides/appliance-and-media/).
+    </Aside>
+  </TabItem>
+  <TabItem label="Living-Room Media Image">
+    For a TV-connected machine, the **media image** (`disksteward-media-trixie-amd64.img.zst`) adds Kodi autologin over HDMI audio (WirePlumber prioritizes HDMI over analog line-out) plus GNOME and XFCE desktop sessions with a **Return to Kodi** switcher.
+
+    ```sh
+    zstd -dc disksteward-media-trixie-amd64.img.zst | \
+      sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+    ```
+
+    Press `Ctrl+Alt+F1` on an attached keyboard to see the IP/URL banner, or open `http://disksteward.local:7086` from another device on your LAN.
+  </TabItem>
+  <TabItem label="Debian Package (.deb)">
+    On an existing **Debian 12 (bookworm)** or **Debian 13 (trixie)** host, install the `.deb` package directly:
+
+    ```sh
+    sudo apt install ./disksteward_<version>-1+trixie_amd64.deb
+    ```
+
+    `apt` installs runtime dependencies (Samba, `smartmontools`, `restic`, filesystem tools, `util-linux`) and starts `disksteward.service`. Database, logs, and optional config live in `/opt/disksteward` and are preserved across upgrades or removal.
+
+    <Aside type="note">
+      The `.deb` does not install `avahi-daemon` automatically. Install and enable `avahi-daemon` if you want `<hostname>.local` mDNS discovery.
+    </Aside>
+  </TabItem>
+</Tabs>
+
+## First-boot setup
+
+<Steps>
+1. **Open the web UI**
+
+   Visit `http://disksteward.local:7086` or `http://<machine-ip>:7086` (the appliance displays its IPv4 address on `tty1`).
+
+2. **Create the owner account (or restore a backup)**
+
+   The appliance ships with **no pre-created human user**. Creating the owner account creates a real Linux user (UID 1000, added to `sudo`, `users`, `audio`, `video`, `render`) and makes it the first DiskSteward admin. Root login is disabled, and SSH stays opt-in per account under **Users → SSH**.
+
+   <Aside type="caution">
+     Complete first-run setup on a trusted LAN before exposing port `7086` — anyone who can reach port `7086` before the owner exists can claim the machine.
+   </Aside>
+
+3. **Set hostname and time zone**
+
+   Pick a friendly hostname (which updates `/etc/hostname`, `/etc/hosts`, and mDNS immediately) and confirm your IANA time zone. Bookmark `http://<hostname>.local:7086`.
+</Steps>
+
+## Your first cold-data loop
+
+Once signed in, here is the complete workflow from plugging in a drive to shelving it:
+
+<Steps>
+1. **Attach and register a drive**
+
+   Open **Storage → Drives**. Newly attached disks appear as pending candidates:
+   - Choose **Initialize** for a blank drive (pick a label, `/mnt/...` mountpoint, filesystem `ext4`/`XFS`/`exFAT`/`VFAT`, owner, and indexing).
+   - Choose **Add as-is** for a drive that already has data. DiskSteward never offers to format a data-bearing drive during adoption.
+
+2. **Create a Named Dir**
+
+   Open **Storage → Files**, navigate into your drive, hover a folder, and choose **Make folder a named dir** (for example `MEDIA`). It is now exposed to Docker Compose as `$DS_NAMED_DIR_MEDIA`.
+
+3. **Run an app or create a share**
+
+   - **Apps:** Open **Apps**, pick an app such as [Jellyfin](/apps/jellyfin/) or [Immich](/apps/immich/), bind it to your Named Dir, and install.
+   - **SMB / NFS:** Open **Sharing → SMB** (or **NFS**) and export the Named Dir to your network.
+
+4. **Unmount and shelve when full**
+
+   Open **Storage → Drives** and click **Unmount**. DiskSteward refreshes the SQLite file index, removes shares on that drive, stops dependent containers (after confirmation), and safely unmounts the disk. Physically remove it and put it on the shelf.
+
+5. **Search across shelved drives**
+
+   Open **Storage → Files** and search globally. Hits on offline drives show the exact path and drive label so you know which disk to grab off the shelf. Plug it back in and it auto-mounts right where it left off.
+</Steps>
