@@ -1,0 +1,14 @@
+---
+title: DiskSteward Documentation
+description: Overview of DiskSteward, a cold-data home NAS for a spare x86 machine and a shelf of hard drives.
+---
+
+DiskSteward turns a spare x86 machine and a shelf of hard drives into a **cold-data home NAS**.
+
+Attach a drive, initialize and index it, share it over SMB, mount it into Docker Compose apps, then unmount and shelve it when it is full. A single Go daemon and a web UI manage the whole loop.
+
+- **Cold data first.** Drives come and go.
+- **The index outlives the drive.** File and folder paths are indexed in SQLite, so search still works when the drive is on the shelf.
+- **Small and boring.** Debian, Go, SQLite, Samba, restic, and Docker.
+
+Full documentation and the App Store directory are being populated next — start with the [Quickstart](/docs/quickstart/).

@@ -1,0 +1,115 @@
+---
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DiskSteward — Cold-data home NAS</title>
+    <meta
+      name="description"
+      content="Turn a spare x86 machine and a shelf of hard drives into a cold-data home NAS. Attach, index, share over SMB, run Compose apps, then unmount and shelve."
+    />
+  </head>
+  <body class="min-h-screen bg-ds-bg text-ds-fg antialiased selection:bg-ds-primary/30 selection:text-ds-fg">
+    <div class="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-20">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-40 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-ds-primary/10 blur-3xl"
+      ></div>
+
+      <main class="relative z-10 flex w-full max-w-2xl flex-col items-center text-center">
+        <div class="mb-8 inline-flex items-center gap-2 rounded-full border border-ds-border bg-ds-mantle/80 px-3.5 py-1.5 text-xs font-medium text-ds-muted">
+          <span class="h-2 w-2 rounded-full bg-ds-success"></span>
+          <span>Live on Cloudflare Workers</span>
+          <span class="text-ds-border">·</span>
+          <span class="font-mono text-ds-primary">Apache-2.0</span>
+        </div>
+
+        <div class="mb-6 flex items-center gap-3.5">
+          <svg
+            class="h-12 w-12 shrink-0 text-ds-primary"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2.5 20 5.6v5.9c0 4.4-3.3 7.7-8 9.5-4.7-1.8-8-5.1-8-9.5V5.6Z" />
+            <ellipse cx="12" cy="8.7" rx="4.3" ry="1.6" />
+            <path d="M7.7 8.7v5.2c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6V8.7" />
+            <path d="M7.7 11.3c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6" />
+          </svg>
+          <h1 class="text-4xl font-semibold tracking-tight text-ds-fg sm:text-5xl">
+            DiskSteward
+          </h1>
+        </div>
+
+        <p class="max-w-xl text-base leading-relaxed text-ds-muted sm:text-lg">
+          A <span class="text-ds-fg font-medium">cold-data home NAS</span> for a spare x86 machine
+          and a shelf of hard drives. Attach a drive, index it in SQLite, share it over SMB, mount
+          it into Docker Compose apps, then unmount and shelve it when it is full.
+        </p>
+
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="/docs/"
+            class="inline-flex items-center gap-2 rounded-lg bg-ds-primary px-5 py-2.5 text-sm font-semibold text-ds-crust transition hover:brightness-110"
+          >
+            Documentation
+          </a>
+          <a
+            href="/docs/quickstart/"
+            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-surface px-5 py-2.5 text-sm font-medium text-ds-fg transition hover:bg-ds-surface-hover"
+          >
+            Quickstart
+          </a>
+          <a
+            href="https://github.com/DiskSteward"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex items-center gap-2 rounded-lg border border-ds-border bg-ds-mantle px-5 py-2.5 text-sm font-medium text-ds-muted transition hover:text-ds-fg"
+          >
+            GitHub
+          </a>
+        </div>
+
+        <div class="mt-12 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
+            <div class="font-mono text-xs text-ds-primary">01 · Cold Data</div>
+            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+              No RAID or storage pools. Drives attach, get indexed, and go back on the shelf.
+            </p>
+          </div>
+          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
+            <div class="font-mono text-xs text-ds-primary">02 · Offline Index</div>
+            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+              File and folder paths live in SQLite, so search keeps working after ejection.
+            </p>
+          </div>
+          <div class="rounded-xl border border-ds-border/80 bg-ds-mantle/80 p-4">
+            <div class="font-mono text-xs text-ds-primary">03 · Small & Boring</div>
+            <p class="mt-1.5 text-xs leading-relaxed text-ds-muted">
+              Debian, Go, SQLite, Samba, restic, and Docker Compose. No cloud account required.
+            </p>
+          </div>
+        </div>
+      </main>
+
+      <footer class="relative z-10 mt-16 flex flex-wrap items-center justify-center gap-4 text-xs text-ds-muted">
+        <span>DiskSteward</span>
+        <span class="text-ds-border">·</span>
+        <a href="/api/health" class="font-mono hover:text-ds-primary">/api/health</a>
+        <span class="text-ds-border">·</span>
+        <span>Licensed under Apache 2.0</span>
+      </footer>
+    </div>
+  </body>
+</html>
